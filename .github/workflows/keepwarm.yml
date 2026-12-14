@@ -1,0 +1,45 @@
+name: Supabase Keepwarm
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  keepwarm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping Supabase
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_ANON_KEY" ]]; then
+            echo 'SUPABASE_URL veya SUPABASE_ANON_KEY eksik. İstekler atlandı.'
+            exit 0
+          fi
+
+          ping_supabase() {
+            local label="$1"
+            local curl_exit=0
+            shift
+
+            printf '%s (HTTP kodu, saniye): ' "$label"
+            curl --silent --fail --max-time 20 --proto '=https' \
+              --output /dev/null --write-out '%{http_code} %{time_total}\n' \
+              "$@" || curl_exit=$?
+            if (( curl_exit != 0 )); then
+              printf '%s başarısız (curl çıkış kodu %s).\n' "$label" "$curl_exit"
+            fi
+          }
+
+          base_url="${SUPABASE_URL%/}"
+          ping_supabase 'Auth health' "$base_url/auth/v1/health"
+          ping_supabase 'REST app_release_gate' \
+            --header "apikey: $SUPABASE_ANON_KEY" \
+            --header "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$base_url/rest/v1/app_release_gate?select=platform&limit=1"
