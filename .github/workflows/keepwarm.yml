@@ -38,7 +38,9 @@ jobs:
           }
 
           base_url="${SUPABASE_URL%/}"
-          ping_supabase 'Auth health' "$base_url/auth/v1/health"
+          ping_supabase 'Auth health' \
+            --header "apikey: $SUPABASE_ANON_KEY" \
+            "$base_url/auth/v1/health"
           ping_supabase 'REST app_release_gate' \
             --header "apikey: $SUPABASE_ANON_KEY" \
             --header "Authorization: Bearer $SUPABASE_ANON_KEY" \
